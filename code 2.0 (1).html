@@ -1,0 +1,42 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/>from fastapi import FastAPI
+from pydantic import BaseModel
+import subprocess, os, uuid
+
+app = FastAPI()
+
+class CodeRequest(BaseModel):
+    language: str
+    code: str
+
+@app.post("/build")
+async def build_app(req: CodeRequest):
+    build_id = str(uuid.uuid4())[:8]
+    build_dir = f"/tmp/build_{build_id}"
+    os.makedirs(build_dir, exist_ok=True)
+
+    script_map = {
+        "html": "html_build.sh",
+        "python": "python_build.sh",
+        "java": "java_build.sh"
+    }
+
+    if req.language not in script_map:
+        return {"status": "error", "message": "Unsupported language"}
+
+    # Save code into file
+    ext = {"html": "html", "python": "py", "java": "java"}[req.language]
+    src_file = os.path.join(build_dir, f"main.{ext}")
+    with open(src_file, "w") as f:
+        f.write(req.code)
+
+    # Run build script
+    script_path = os.path.join("build_scripts", script_map[req.language])
+    result = subprocess.run(
+        ["bash", script_path, build_dir, build_id],
+        capture_output=True
+    )
+
+    if result.returncode == 0:
+        return {"status": "success", "apk": f"/downloads/{build_id}.apk"}
+    else:
+        return {"status": "error", "log": result.stderr.decode()}

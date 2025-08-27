@@ -1,0 +1,94 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/>import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+
+void main() {
+  runApp(CodeToApp());
+}
+
+class CodeToApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: ConverterHome(),
+    );
+  }
+}
+
+class ConverterHome extends StatefulWidget {
+  @override
+  _ConverterHomeState createState() => _ConverterHomeState();
+}
+
+class _ConverterHomeState extends State<ConverterHome> {
+  String code = "";
+  String language = "html";
+  bool loading = false;
+  String result = "";
+
+  Future<void> uploadCode() async {
+    setState(() { loading = true; result = ""; });
+
+    final response = await http.post(
+      Uri.parse("https://YOUR_SERVER_URL/build"),  // Change to Codespaces/Replit backend URL
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({"language": language, "code": code}),
+    );
+
+    if (response.statusCode == 200) {
+      setState(() { result = "✅ Build success! Check downloads folder."; });
+    } else {
+      setState(() { result = "❌ Build failed"; });
+    }
+
+    setState(() { loading = false; });
+  }
+
+  Future<void> pickFile() async {
+    FilePickerResult? result = await FilePicker.platform.pickFiles();
+    if (result != null) {
+      File file = File(result.files.single.path!);
+      code = await file.readAsString();
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text("Code → App Converter")),
+      body: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            DropdownButton<String>(
+              value: language,
+              items: ["html", "python", "java"].map((e) =>
+                DropdownMenuItem(value: e, child: Text(e.toUpperCase()))
+              ).toList(),
+              onChanged: (val) { setState(() { language = val!; }); },
+            ),
+            TextField(
+              maxLines: 10,
+              decoration: InputDecoration(labelText: "Paste your code here"),
+              onChanged: (val) { code = val; },
+            ),
+            ElevatedButton(
+              onPressed: pickFile,
+              child: Text("Upload File")
+            ),
+            ElevatedButton(
+              onPressed: uploadCode,
+              child: loading ? CircularProgressIndicator(color: Colors.white) : Text("Build App")
+            ),
+            SizedBox(height: 20),
+            Text(result, style: TextStyle(fontSize: 16)),
+          ],
+        ),
+      ),
+    );
+  }
+}
